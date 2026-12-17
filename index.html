@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glücksrad</title>
+<style>
+  :root{
+    --bg:#f4f5f8; --card:#ffffff; --text:#1d2330; --muted:#6b7385; --line:#dde1e8;
+    --accent:#3b5bdb; --accent-2:#e8edff; --danger:#d6336c; --shadow:0 6px 24px rgba(20,30,60,.08);
+  }
+  [data-theme="dark"]{
+    --bg:#14171f; --card:#1e222c; --text:#e8ebf2; --muted:#9aa2b5; --line:#323847;
+    --accent:#7c93ff; --accent-2:#2a3150; --danger:#ff6b9a; --shadow:0 6px 24px rgba(0,0,0,.35);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  header{display:flex;align-items:center;justify-content:space-between;padding:14px 22px}
+  header h1{margin:0;font-size:22px;letter-spacing:.2px}
+  header .actions{display:flex;gap:8px}
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:22px;padding:0 22px 22px;align-items:start}
+  @media (max-width:980px){.layout{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}
+  .wheel-area{padding:22px;display:flex;flex-direction:column;align-items:center;gap:16px}
+  .wheel-area:fullscreen{background:var(--bg);justify-content:center}
+  .wheel-wrap{position:relative;width:min(100%,76vh);aspect-ratio:1/1}
+  .wheel-area:fullscreen .wheel-wrap{width:min(90vw,82vh)}
+  canvas#wheel{width:100%;height:100%;display:block;filter:drop-shadow(0 10px 22px rgba(0,0,0,.18))}
+  .pointer{position:absolute;left:50%;top:-6px;width:0;height:0;transform:translateX(-50%);transform-origin:50% 0;
+    border-left:22px solid transparent;border-right:22px solid transparent;border-top:44px solid var(--text);
+    filter:drop-shadow(0 3px 3px rgba(0,0,0,.3));z-index:2}
+  .pointer.tick{animation:tick .12s ease-out}
+  @keyframes tick{0%{transform:translateX(-50%) rotate(0)}40%{transform:translateX(-50%) rotate(-14deg)}100%{transform:translateX(-50%) rotate(0)}}
+  .hub{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:24%;aspect-ratio:1/1;border-radius:50%;
+    border:5px solid #fff;background:var(--text);color:var(--card);font-weight:800;font-size:clamp(12px,2.2vh,20px);letter-spacing:1px;
+    cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.3);transition:transform .15s}
+  .hub:hover{transform:translate(-50%,-50%) scale(1.05)}
+  .hub:disabled{opacity:.7;cursor:default;transform:translate(-50%,-50%)}
+  .result{min-height:46px;font-size:clamp(20px,3.4vh,34px);font-weight:700;text-align:center}
+  .result small{display:block;font-size:13px;font-weight:500;color:var(--muted)}
+  .panel{overflow:hidden}
+  .tabs{display:flex;border-bottom:1px solid var(--line);overflow-x:auto}
+  .tab{flex:1;padding:12px 8px;border:0;background:none;color:var(--muted);font:inherit;font-weight:600;cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap}
+  .tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+  .tabpanel{display:none;padding:18px}
+  .tabpanel.active{display:block}
+  h3{margin:0 0 10px;font-size:15px}
+  .hint{color:var(--muted);font-size:13px;margin:6px 0 0}
+  textarea,input[type=text],input[type=number],select{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font:inherit}
+  textarea{min-height:260px;resize:vertical;font-family:inherit}
+  textarea:focus,input:focus,select:focus{outline:2px solid var(--accent);outline-offset:0;border-color:transparent}
+  .btn{display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-weight:600;cursor:pointer}
+  .btn:hover{border-color:var(--accent);color:var(--accent)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn.primary:hover{filter:brightness(1.08);color:#fff}
+  .btn.danger:hover{border-color:var(--danger);color:var(--danger)}
+  .btn.small{padding:5px 9px;font-size:13px}
+  .btn:disabled{opacity:.5;cursor:default}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  .row.nowrap{flex-wrap:nowrap}
+  .spacer{flex:1}
+  .count{font-size:13px;color:var(--muted)}
+  label.check{display:flex;gap:8px;align-items:center;cursor:pointer;margin-top:10px}
+  .algo{display:block;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;cursor:pointer}
+  .algo:has(input:checked){border-color:var(--accent);background:var(--accent-2)}
+  .algo .t{font-weight:700;display:flex;gap:8px;align-items:center}
+  .algo .d{font-size:13px;color:var(--muted);margin:3px 0 0 24px}
+  .algo code{font-size:12px}
+  .box{border:1px dashed var(--line);border-radius:12px;padding:12px;margin:12px 0}
+  .lists{list-style:none;padding:0;margin:12px 0 0}
+  .lists li{display:flex;align-items:center;gap:6px;padding:9px 10px;border:1px solid var(--line);border-radius:10px;margin-bottom:6px}
+  .lists .nm{flex:1;min-width:0;cursor:pointer}
+  .lists .nm b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .lists .nm span{font-size:12px;color:var(--muted)}
+  .empty{color:var(--muted);font-size:14px;padding:8px 0}
+  .palettes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .pal{border:1px solid var(--line);border-radius:10px;padding:7px;cursor:pointer;background:var(--card);color:var(--text);font:inherit;text-align:left}
+  .pal:hover{border-color:var(--accent)}
+  .pal .sw{display:flex;height:16px;border-radius:5px;overflow:hidden;margin-bottom:5px}
+  .pal .sw i{flex:1}
+  .pal span{font-size:13px;font-weight:600}
+  .colors{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+  .cl{position:relative}
+  .cl input[type=color]{width:42px;height:42px;border:1px solid var(--line);border-radius:10px;padding:2px;background:var(--card);cursor:pointer}
+  .cl button{position:absolute;top:-7px;right:-7px;width:19px;height:19px;border-radius:50%;border:0;background:var(--danger);color:#fff;font-size:12px;line-height:19px;padding:0;cursor:pointer;display:none}
+  .cl:hover button{display:block}
+  .addc{width:42px;height:42px;border-radius:10px;border:1px dashed var(--muted);background:none;color:var(--muted);font-size:22px;cursor:pointer}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+  .grid2 label{font-size:13px;color:var(--muted);display:block;margin-bottom:4px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  td,th{padding:5px 4px;text-align:left;border-bottom:1px solid var(--line)}
+  th{font-size:12px;color:var(--muted);font-weight:600}
+  td.num{text-align:right;font-variant-numeric:tabular-nums;width:52px}
+  .bar{height:10px;border-radius:5px;background:var(--accent)}
+  .history{max-height:180px;overflow:auto;font-size:13px;margin:0;padding-left:20px}
+  .history li{margin:2px 0}
+  .history span{color:var(--muted)}
+  .chi{font-size:13px;background:var(--accent-2);border-radius:10px;padding:9px 11px;margin-top:10px}
+  input[type=range]{width:100%;accent-color:var(--accent)}
+  dialog{border:0;border-radius:20px;padding:30px 36px;background:var(--card);color:var(--text);box-shadow:0 20px 60px rgba(0,0,0,.35);text-align:center;min-width:300px;max-width:90vw}
+  dialog::backdrop{background:rgba(10,14,25,.45)}
+  dialog .wicon{font-size:clamp(48px,9vw,90px);line-height:1;margin-bottom:6px}
+  dialog .wicon:empty{display:none}
+  dialog .lbl{color:var(--muted);font-weight:600;font-size:14px;text-transform:uppercase;letter-spacing:1px}
+  dialog .win{font-size:clamp(30px,6vw,60px);font-weight:800;margin:8px 0 18px;word-break:break-word}
+  dialog .row{justify-content:center}
+  #confetti{position:fixed;inset:0;pointer-events:none;z-index:9999}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--text);color:var(--card);padding:10px 16px;border-radius:10px;font-weight:600;opacity:0;transition:opacity .25s;z-index:10000;pointer-events:none}
+  .toast.show{opacity:1}
+  .hidden{display:none !important}
+</style>
+</head>
+<body>
+<header>
+  <h1>🎡 Glücksrad</h1>
+  <div class="actions">
+    <button class="btn small" id="fsBtn" title="Rad im Vollbild (z. B. für den Beamer)">⛶ Vollbild</button>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="card wheel-area" id="wheelArea">
+    <div class="wheel-wrap" id="wheelWrap">
+      <canvas id="wheel" aria-label="Glücksrad"></canvas>
+      <div class="pointer" id="pointer"></div>
+      <button class="hub" id="spinBtn" title="Drehen (Leertaste)">DREHEN</button>
+    </div>
+    <div class="result" id="result"><small>Klicke auf „Drehen“ oder drücke die Leertaste</small></div>
+  </section>
+
+  <aside class="card panel">
+    <nav class="tabs">
+      <button class="tab active" data-tab="entries">Einträge</button>
+      <button class="tab" data-tab="lists">Listen</button>
+      <button class="tab" data-tab="random">Zufall</button>
+      <button class="tab" data-tab="colors">Farben</button>
+      <button class="tab" data-tab="stats">Statistik</button>
+    </nav>
+
+    <!-- EINTRÄGE -->
+    <div class="tabpanel active" id="tab-entries">
+      <div class="row nowrap" style="margin-top:0">
+        <h3 style="margin:0">Einträge im Rad</h3><span class="spacer"></span><span class="count" id="entryCount"></span>
+      </div>
+      <textarea id="entriesTa" spellcheck="false" placeholder="Ein Eintrag pro Zeile"></textarea>
+      <p class="hint">Ein Eintrag pro Zeile. Doppelte Einträge bekommen entsprechend mehr Platz.</p>
+      <div class="row">
+        <button class="btn" id="shuffleBtn" title="Reihenfolge zufällig mischen">🔀 Zufällig anordnen</button>
+        <button class="btn" id="sortBtn">A–Z sortieren</button>
+        <button class="btn danger" id="clearBtn">Leeren</button>
+      </div>
+      <label class="check"><input type="checkbox" id="removeWinner"> Gewinner nach dem Drehen automatisch entfernen</label>
+      <label class="check"><input type="checkbox" id="autoShuffle"> Vor jedem Drehen neu mischen</label>
+    </div>
+
+    <!-- LISTEN -->
+    <div class="tabpanel" id="tab-lists">
+      <h3>Aktuelle Einträge als Liste speichern</h3>
+      <div class="row nowrap" style="margin-top:0">
+        <input type="text" id="listName" placeholder="Name, z. B. „Klasse 10b“" maxlength="60">
+        <button class="btn primary" id="saveListBtn">Speichern</button>
+      </div>
+      <h3 style="margin-top:18px">Gespeicherte Listen</h3>
+      <ul class="lists" id="savedLists"></ul>
+      <div class="box">
+        <b style="font-size:14px">Sichern &amp; übertragen</b>
+        <p class="hint" style="margin-top:2px">Listen werden in diesem Browser gespeichert. Für ein Backup oder einen anderen Rechner kannst du sie exportieren.</p>
+        <div class="row">
+          <button class="btn small" id="exportBtn">⬇ Exportieren (.json)</button>
+          <button class="btn small" id="importBtn">⬆ Importieren</button>
+          <input type="file" id="importFile" accept=".json,application/json" class="hidden">
+        </div>
+      </div>
+    </div>
+
+    <!-- ZUFALL -->
+    <div class="tabpanel" id="tab-random">
+      <h3>Zufallsalgorithmus</h3>
+      <div id="algoList"></div>
+      <div class="box" id="seedBox">
+        <div class="grid2" style="margin-top:0">
+          <div><label for="seed">Seed (Startwert)</label><input type="number" id="seed" step="1"></div>
+          <div style="display:flex;align-items:flex-end"><button class="btn" id="reseedBtn" style="width:100%">↺ Generator neu starten</button></div>
+        </div>
+        <p class="hint">Gleicher Seed + gleiche Liste ⇒ exakt dieselbe Ergebnisfolge. Mit „neu starten“ beginnt die Folge von vorn.</p>
+      </div>
+      <div class="box" id="urnBox"><span id="urnInfo"></span>
+        <div class="row"><button class="btn small" id="urnResetBtn">Urne neu füllen</button></div>
+      </div>
+      <h3 style="margin-top:16px">Drehdauer: <span id="durLbl"></span> s</h3>
+      <input type="range" id="duration" min="2" max="15" step="1">
+      <label class="check"><input type="checkbox" id="sound"> Klick-Geräusch &amp; Jubel</label>
+      <label class="check"><input type="checkbox" id="confettiOn"> Konfetti beim Gewinner</label>
+    </div>
+
+    <!-- FARBEN -->
+    <div class="tabpanel" id="tab-colors">
+      <h3>Farbschema</h3>
+      <div class="palettes" id="palettes"></div>
+      <h3 style="margin-top:18px">Eigene Farben</h3>
+      <p class="hint" style="margin-top:0">Klicke auf eine Farbe zum Ändern. Mit „×“ entfernen, mit „+“ hinzufügen.</p>
+      <div class="colors" id="customColors"></div>
+      <div class="grid2">
+        <div><label for="textColor">Schriftfarbe</label>
+          <select id="textColor"><option value="auto">Automatisch (Kontrast)</option><option value="#ffffff">Weiß</option><option value="#111111">Schwarz</option></select></div>
+        <div><label for="rimColor">Rand &amp; Trennlinien</label><input type="color" id="rimColor" style="width:100%;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--card)"></div>
+        <div><label for="fontSel">Schriftart</label>
+          <select id="fontSel">
+            <option value="system-ui, sans-serif">Standard</option>
+            <option value="Georgia, serif">Serif</option>
+            <option value="'Comic Sans MS', 'Comic Neue', cursive">Verspielt</option>
+            <option value="'Courier New', monospace">Schreibmaschine</option>
+          </select></div>
+        <div><label for="themeSel">Oberfläche</label>
+          <select id="themeSel"><option value="light">Hell</option><option value="dark">Dunkel</option></select></div>
+        <div style="grid-column:1/-1"><label for="iconSel">Gewinner:innensymbol</label>
+          <select id="iconSel">
+            <option value="🏆">🏆 Pokal</option><option value="⭐">⭐ Stern</option><option value="🥇">🥇 Medaille</option>
+            <option value="👑">👑 Krone</option><option value="🎄">🎄 Tannenbaum</option><option value="🎁">🎁 Geschenk</option>
+            <option value="🎅">🎅 Weihnachtsmann</option><option value="❄️">❄️ Schneeflocke</option><option value="✨">✨ Funkeln</option>
+            <option value="🎉">🎉 Konfetti</option><option value="">(kein Symbol)</option>
+          </select></div>
+      </div>
+    </div>
+
+    <!-- STATISTIK -->
+    <div class="tabpanel" id="tab-stats">
+      <div class="row nowrap" style="margin-top:0"><h3 style="margin:0">Häufigkeiten</h3><span class="spacer"></span><span class="count" id="statTotal"></span></div>
+      <div id="statTable"></div>
+      <div id="chiBox"></div>
+      <div class="box">
+        <b style="font-size:14px">Schnelltest ohne Animation</b>
+        <p class="hint" style="margin-top:2px">Zieht mit dem gewählten Algorithmus viele Male, um die Verteilung zu vergleichen.</p>
+        <div class="row">
+          <select id="simN" style="width:auto"><option>100</option><option selected>1000</option><option>10000</option></select>
+          <button class="btn" id="simBtn">▶ Simulieren</button>
+        </div>
+      </div>
+      <h3>Verlauf</h3>
+      <ol class="history" id="history" reversed></ol>
+      <div class="row"><button class="btn danger small" id="resetStats">Statistik zurücksetzen</button></div>
+    </div>
+  </aside>
+</main>
+
+<dialog id="winDlg">
+  <div class="wicon" id="winIcon"></div>
+  <div class="lbl">Ergebnis</div>
+  <div class="win" id="winName"></div>
+  <div class="row">
+    <button class="btn primary" id="winOk">Weiter</button>
+    <button class="btn danger" id="winRemove">Aus dem Rad entfernen</button>
+  </div>
+</dialog>
+<canvas id="confetti"></canvas>
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+"use strict";
+const $ = s => document.querySelector(s);
+const TAU = Math.PI * 2;
+const mod = (a, n) => ((a % n) + n) % n;
+
+/* ---------- Speicher ---------- */
+const LS_STATE = "gluecksrad.state.v1", LS_LISTS = "gluecksrad.lists.v1";
+function lsGet(k, def){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; }catch(e){ return def; } }
+function lsSet(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+
+/* ---------- Farbschemata ---------- */
+const PALETTES = {
+  "Bunt":            ["#e63946","#f4a261","#e9c46a","#2a9d8f","#4895ef","#7b2cbf","#f15bb5","#06d6a0"],
+  "Pastell":         ["#ffadad","#ffd6a5","#fdffb6","#caffbf","#9bf6ff","#a0c4ff","#bdb2ff","#ffc6ff"],
+  "Regenbogen":      ["#ff0000","#ff8000","#ffd500","#33cc33","#00b3b3","#0066ff","#8000ff"],
+  "Ozean":           ["#03045e","#023e8a","#0077b6","#0096c7","#00b4d8","#48cae4","#90e0ef"],
+  "Wald":            ["#1b4332","#2d6a4f","#40916c","#52b788","#74c69d","#95d5b2"],
+  "Sonnenuntergang": ["#5f0f40","#9a031e","#d00000","#e85d04","#f48c06","#faa307","#ffba08"],
+  "Bonbon":          ["#ff006e","#fb5607","#ffbe0b","#8338ec","#3a86ff"],
+  "Herbst":          ["#6f1d1b","#bb9457","#432818","#99582a","#ffe6a7","#a44a3f"],
+  "Weihnachten":     ["#b3001b","#1e5631","#d4a017","#f7f3e3","#7a0012","#2f7d32"],
+  "Kontrast":        ["#111111","#f5c400"],
+  "Graustufen":      ["#2b2b2b","#555555","#7f7f7f","#a8a8a8","#d2d2d2"]
+};
+
+/* ---------- Zufallsalgorithmen ---------- */
+function cryptoRand(){ const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] / 4294967296; }
+const ALGOS = {
+  crypto:   { name:"Kryptografischer Zufall", seeded:false,
+              desc:"<code>crypto.getRandomValues()</code> – Zufall aus der Entropiequelle des Betriebssystems. Nicht vorhersagbar. Empfohlen.",
+              make:() => cryptoRand },
+  math:     { name:"Math.random()", seeded:false,
+              desc:"Der eingebaute Pseudozufallsgenerator des Browsers (meist xorshift128+). Schnell, für Spiele völlig ausreichend.",
+              make:() => Math.random },
+  mulberry: { name:"Mulberry32", seeded:true,
+              desc:"Kleiner, guter Pseudozufallsgenerator mit Seed – reproduzierbare Ergebnisfolgen.",
+              make:seed => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; } },
+  xorshift: { name:"Xorshift32", seeded:true,
+              desc:"Bitschiebe-Generator nach Marsaglia: <code>x ^= x&lt;&lt;13; x ^= x&gt;&gt;&gt;17; x ^= x&lt;&lt;5</code>",
+              make:seed => { let x = (seed >>> 0) || 2463534242; return () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x / 4294967296; }; } },
+  lcg:      { name:"Linearer Kongruenzgenerator", seeded:true,
+              desc:"<code>x<sub>n+1</sub> = (1664525·x<sub>n</sub> + 1013904223) mod 2³²</code> – der Klassiker, einfach nachzurechnen.",
+              make:seed => { let s = seed >>> 0; return () => { s = (Math.imul(1664525, s) + 1013904223) >>> 0; return s / 4294967296; }; } },
+  urn:      { name:"Urne ohne Zurücklegen", seeded:false,
+              desc:"Jeder Eintrag kommt genau einmal dran, bevor die Urne neu gefüllt wird. Gezogen wird kryptografisch.",
+              make:() => cryptoRand },
+  physics:  { name:"Physik-Simulation", seeded:false,
+              desc:"Das Rad bekommt einen zufälligen Anfangsschwung und wird durch Reibung abgebremst. Das Ergebnis steht erst fest, wenn es steht.",
+              make:() => cryptoRand }
+};
+
+/* ---------- Zustand ---------- */
+const DEFAULT = {
+  entries:["Anna","Ben","Clara","David","Emil","Fatma","Greta","Hamid"],
+  palette:PALETTES["Bunt"].slice(), textColor:"auto", rimColor:"#ffffff", font:"system-ui, sans-serif", theme:"light",
+  winIcon:"🏆", algo:"crypto", seed:12345, duration:6, sound:true, confetti:true, removeWinner:false, autoShuffle:false,
+  stats:{}, history:[]
+};
+const state = Object.assign({}, DEFAULT, lsGet(LS_STATE, {}));
+if (!ALGOS[state.algo]) state.algo = "crypto";
+if (!Array.isArray(state.palette) || !state.palette.length) state.palette = DEFAULT.palette.slice();
+let savedLists = lsGet(LS_LISTS, []);
+const save = () => lsSet(LS_STATE, state);
+
+let rot = 0, spinning = false;
+let rngFn = null, rngKey = "";
+let urn = [], urnSig = "";
+
+/* ---------- Elemente ---------- */
+const canvas = $("#wheel"), ctx = canvas.getContext("2d");
+const ta = $("#entriesTa"), spinBtn = $("#spinBtn"), pointer = $("#pointer");
+
+/* ---------- Hilfen ---------- */
+function toast(msg){ const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2200); }
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function luminance(hex){
+  const h = hex.replace("#",""); const f = h.length === 3 ? h.split("").map(c => c + c).join("") : h;
+  const [r,g,b] = [0,2,4].map(i => { const v = parseInt(f.substr(i,2),16)/255; return v <= .03928 ? v/12.92 : Math.pow((v+.055)/1.055, 2.4); });
+  return .2126*r + .7152*g + .0722*b;
+}
+function shuffleArr(a, rand = cryptoRand){ for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+/* ---------- Einträge ---------- */
+function parseTa(){ return ta.value.split("\n").map(s => s.trim()).filter(Boolean); }
+function setEntries(arr, fromTa = false){
+  if (spinning) return;
+  state.entries = arr;
+  if (!fromTa) ta.value = arr.join("\n");
+  save(); updateCount(); draw(); updateUrnInfo(); renderStats();
+}
+function updateCount(){ const n = state.entries.length; $("#entryCount").textContent = n + (n === 1 ? " Eintrag" : " Einträge"); }
+
+/* ---------- Zeichnen ---------- */
+function segColor(k, n){
+  const p = state.palette, m = p.length;
+  if (m > 2 && n > 1 && k === n - 1 && n % m === 1) return p[1 % m]; // erstes & letztes Feld nicht gleich
+  return p[k % m];
+}
+function fitText(text, maxW){
+  if (ctx.measureText(text).width <= maxW) return text;
+  let s = text;
+  while (s.length > 1 && ctx.measureText(s + "…").width > maxW) s = s.slice(0, -1);
+  return s + "…";
+}
+function draw(){
+  const W = canvas.width; if (!W) return;
+  const r = W / 2, R = r * 0.97;
+  ctx.clearRect(0, 0, W, W);
+  const n = state.entries.length;
+  if (!n){
+    ctx.beginPath(); ctx.arc(r, r, R, 0, TAU); ctx.fillStyle = "#c9ced8"; ctx.fill();
+    ctx.fillStyle = "#555"; ctx.font = `600 ${r*0.07}px ${state.font}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText("Keine Einträge", r, r - r*0.32); return;
+  }
+  const seg = TAU / n;
+  const fontPx = Math.max(9, Math.min(R * 0.085, seg * R * 0.62 * 0.8));
+  ctx.font = `700 ${fontPx}px ${state.font}`;
+  for (let k = 0; k < n; k++){
+    const a0 = rot + k * seg, col = segColor(k, n);
+    ctx.beginPath(); ctx.moveTo(r, r); ctx.arc(r, r, R, a0, a0 + seg); ctx.closePath();
+    ctx.fillStyle = col; ctx.fill();
+    if (n > 1){ ctx.strokeStyle = state.rimColor; ctx.lineWidth = Math.max(1, R * 0.006); ctx.stroke(); }
+    ctx.save(); ctx.translate(r, r); ctx.rotate(a0 + seg / 2);
+    ctx.textAlign = "right"; ctx.textBaseline = "middle";
+    ctx.fillStyle = state.textColor === "auto" ? (luminance(col) > 0.42 ? "#111111" : "#ffffff") : state.textColor;
+    ctx.fillText(fitText(state.entries[k], R * 0.74), R * 0.9, 0);
+    ctx.restore();
+  }
+  ctx.beginPath(); ctx.arc(r, r, R, 0, TAU); ctx.strokeStyle = state.rimColor; ctx.lineWidth = R * 0.035; ctx.stroke();
+  // Nieten am Rand
+  const dots = Math.min(n, 48);
+  for (let i = 0; i < dots; i++){
+    const a = rot + i * TAU / dots;
+    ctx.beginPath(); ctx.arc(r + Math.cos(a) * R, r + Math.sin(a) * R, R * 0.011, 0, TAU);
+    ctx.fillStyle = luminance(state.rimColor) > .5 ? "#bbb" : "#fff"; ctx.fill();
+  }
+}
+function resize(){
+  const w = $("#wheelWrap").getBoundingClientRect().width, dpr = window.devicePixelRatio || 1;
+  const s = Math.round(w * dpr);
+  if (s > 0 && canvas.width !== s){ canvas.width = s; canvas.height = s; }
+  draw();
+}
+new ResizeObserver(resize).observe($("#wheelWrap"));
+
+const indexAt = (angle, n) => Math.floor(mod(-Math.PI / 2 - angle, TAU) / (TAU / n)) % n;
+
+/* ---------- Ton ---------- */
+let actx = null;
+function audio(){ if (!state.sound) return null; try{ actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === "suspended") actx.resume(); }catch(e){ return null; } return actx; }
+function beep(freq, dur, vol = .12, type = "square", when = 0){
+  const a = audio(); if (!a) return;
+  const t = a.currentTime + when, o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.value = freq; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + .02);
+}
+let lastTick = 0;
+function tick(){
+  const now = performance.now(); if (now - lastTick < 35) return; lastTick = now;
+  beep(1400, .025, .06);
+  pointer.classList.remove("tick"); void pointer.offsetWidth; pointer.classList.add("tick");
+}
+function fanfare(){ [523, 659, 784, 1047].forEach((f, i) => beep(f, .22, .1, "triangle", i * .11)); }
+
+/* ---------- Zufall ---------- */
+function getRng(){
+  const A = ALGOS[state.algo], key = state.algo + ":" + (A.seeded ? state.seed : "");
+  if (!rngFn || key !== rngKey){ rngFn = A.make(Number(state.seed) || 0); rngKey = key; }
+  return rngFn;
+}
+function urnCheck(){ const sig = state.entries.join("\u0001"); if (sig !== urnSig || !urn.length){ urnSig = sig; urn = state.entries.map((_, i) => i); } }
+function urnDraw(){ urnCheck(); const j = Math.floor(cryptoRand() * urn.length); return urn.splice(j, 1)[0]; }
+function updateUrnInfo(){
+  const box = $("#urnBox"); box.classList.toggle("hidden", state.algo !== "urn");
+  if (state.algo !== "urn") return;
+  const sig = state.entries.join("\u0001"); const left = (sig === urnSig && urn.length) ? urn.length : state.entries.length;
+  $("#urnInfo").innerHTML = `Noch <b>${left}</b> von ${state.entries.length} in der Urne.`;
+}
+
+/* Physik: Anfangsschwung + Reibung (Rollreibung c + geschwindigkeitsabhängige Reibung k·v) */
+function physicsRun(start, rand, record){
+  let v = 8 + rand() * 16, a = start;
+  const k = 3.2 / state.duration, c = 0.6, dt = 1 / 120;
+  const pts = record ? [a] : null; let steps = 0;
+  while (v > 0 && steps < 120 * 60){
+    v -= (k * v + c) * dt; if (v < 0) v = 0; a += v * dt; steps++;
+    if (record && steps % 2 === 0) pts.push(a);
+  }
+  if (record){ pts.push(a); return pts; }
+  return a;
+}
+
+/* ---------- Drehen ---------- */
+function spin(){
+  if (spinning) return;
+  if (!state.entries.length){ toast("Bitte zuerst Einträge hinzufügen."); return; }
+  audio();
+  if (state.autoShuffle && state.entries.length > 1) setEntries(shuffleArr(state.entries.slice()));
+  const n = state.entries.length, seg = TAU / n;
+  spinning = true; spinBtn.disabled = true; ta.readOnly = true;
+  $("#result").innerHTML = "<small>dreht …</small>";
+  let lastIdx = indexAt(rot, n);
+  const onFrame = () => { const i = indexAt(rot, n); if (i !== lastIdx){ lastIdx = i; if (n > 1) tick(); } draw(); };
+
+  if (state.algo === "physics"){
+    const pts = physicsRun(rot, getRng(), true), t0 = performance.now();
+    const step = now => {
+      const i = Math.floor((now - t0) / 1000 * 60);
+      if (i >= pts.length - 1){ rot = mod(pts[pts.length - 1], TAU); draw(); return finish(indexAt(rot, n)); }
+      rot = pts[i]; onFrame(); requestAnimationFrame(step);
+    };
+    return requestAnimationFrame(step);
+  }
+
+  let idx, f;
+  if (state.algo === "urn"){ idx = urnDraw(); f = 0.1 + 0.8 * cryptoRand(); updateUrnInfo(); }
+  else { const r = getRng(); idx = Math.min(n - 1, Math.floor(r() * n)); f = 0.1 + 0.8 * r(); }
+  const target = -Math.PI / 2 - (idx + f) * seg;
+  const turns = Math.max(2, Math.round(state.duration * 0.9));
+  const from = rot, delta = turns * TAU + mod(target - rot, TAU);
+  const dur = state.duration * 1000, t0 = performance.now();
+  const ease = t => 1 - Math.pow(1 - t, 4);
+  const step = now => {
+    const t = Math.min(1, (now - t0) / dur);
+    rot = from + delta * ease(t); onFrame();
+    if (t < 1) requestAnimationFrame(step); else { rot = mod(rot, TAU); draw(); finish(idx); }
+  };
+  requestAnimationFrame(step);
+}
+
+let lastWinIdx = -1;
+function finish(idx){
+  spinning = false; spinBtn.disabled = false; ta.readOnly = false;
+  const name = state.entries[idx]; lastWinIdx = idx;
+  record(name, 1, true);
+  $("#result").textContent = (state.winIcon ? state.winIcon + " " : "") + name;
+  if (state.sound) fanfare();
+  if (state.confetti) confetti();
+  $("#winIcon").textContent = state.winIcon;
+  $("#winName").textContent = name;
+  $("#winRemove").classList.toggle("hidden", state.removeWinner);
+  if (state.removeWinner){ const a = state.entries.slice(); a.splice(idx, 1); setEntries(a); }
+  $("#winDlg").showModal(); $("#winOk").focus();
+}
+function record(name, count, hist){
+  state.stats[name] = (state.stats[name] || 0) + count;
+  if (hist){ state.history.unshift({ n:name, a:state.algo, t:Date.now() }); state.history = state.history.slice(0, 100); }
+  save(); renderStats();
+}
+$("#winOk").onclick = () => $("#winDlg").close();
+$("#winRemove").onclick = () => {
+  if (lastWinIdx >= 0 && lastWinIdx < state.entries.length){ const a = state.entries.slice(); a.splice(lastWinIdx, 1); setEntries(a); lastWinIdx = -1; }
+  $("#winDlg").close();
+};
+spinBtn.onclick = spin;
+document.addEventListener("keydown", e => {
+  if ((e.code === "Space" || e.code === "Enter") && !e.target.closest("textarea,input,select,button,dialog")){ e.preventDefault(); spin(); }
+});
+
+/* ---------- Konfetti ---------- */
+function confetti(){
+  const c = $("#confetti"), x = c.getContext("2d"), dpr = window.devicePixelRatio || 1;
+  c.width = innerWidth * dpr; c.height = innerHeight * dpr; x.scale(dpr, dpr);
+  const cols = state.palette.length > 1 ? state.palette : PALETTES["Bunt"];
+  const ps = Array.from({ length:160 }, () => ({
+    x: innerWidth / 2 + (Math.random() - .5) * 200, y: innerHeight * .35,
+    vx: (Math.random() - .5) * 14, vy: -Math.random() * 13 - 4, s: 5 + Math.random() * 6,
+    r: Math.random() * TAU, vr: (Math.random() - .5) * .4, c: cols[Math.floor(Math.random() * cols.length)]
+  }));
+  const t0 = performance.now();
+  const step = now => {
+    x.clearRect(0, 0, innerWidth, innerHeight);
+    for (const p of ps){ p.vy += .35; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+      x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.c; x.fillRect(-p.s/2, -p.s/3, p.s, p.s * .66); x.restore(); }
+    if (now - t0 < 3000) requestAnimationFrame(step); else x.clearRect(0, 0, innerWidth, innerHeight);
+  };
+  requestAnimationFrame(step);
+}
+
+/* ---------- Tabs ---------- */
+document.querySelectorAll(".tab").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t === b));
+  document.querySelectorAll(".tabpanel").forEach(p => p.classList.toggle("active", p.id === "tab-" + b.dataset.tab));
+});
+
+/* ---------- Einträge-Tab ---------- */
+ta.addEventListener("input", () => setEntries(parseTa(), true));
+$("#shuffleBtn").onclick = () => { if (state.entries.length < 2) return; setEntries(shuffleArr(state.entries.slice())); toast("Einträge zufällig angeordnet"); };
+$("#sortBtn").onclick = () => setEntries(state.entries.slice().sort((a, b) => a.localeCompare(b, "de", { numeric:true })));
+$("#clearBtn").onclick = () => { if (state.entries.length && confirm("Alle Einträge aus dem Rad entfernen?")) setEntries([]); };
+$("#removeWinner").onchange = e => { state.removeWinner = e.target.checked; save(); };
+$("#autoShuffle").onchange = e => { state.autoShuffle = e.target.checked; save(); };
+
+/* ---------- Listen-Tab ---------- */
+const saveLists = () => lsSet(LS_LISTS, savedLists);
+function renderLists(){
+  const ul = $("#savedLists");
+  if (!savedLists.length){ ul.innerHTML = '<li class="empty" style="border:0">Noch keine Listen gespeichert.</li>'; return; }
+  ul.innerHTML = savedLists.map((l, i) => `
+    <li>
+      <div class="nm" data-load="${i}" title="In das Rad laden"><b>${esc(l.name)}</b><span>${l.items.length} Einträge</span></div>
+      <button class="btn small primary" data-load="${i}" title="Rad mit dieser Liste füllen">Laden</button>
+      <button class="btn small" data-append="${i}" title="Zu den aktuellen Einträgen hinzufügen">+</button>
+      <button class="btn small danger" data-del="${i}" title="Liste löschen">🗑</button>
+    </li>`).join("");
+}
+$("#savedLists").addEventListener("click", e => {
+  const el = e.target.closest("[data-load],[data-append],[data-del]"); if (!el) return;
+  if (spinning) return toast("Bitte warten, bis das Rad steht.");
+  if (el.dataset.load !== undefined){ const l = savedLists[+el.dataset.load]; setEntries(l.items.slice()); $("#listName").value = l.name; toast(`„${l.name}“ geladen`); }
+  else if (el.dataset.append !== undefined){ const l = savedLists[+el.dataset.append]; setEntries(state.entries.concat(l.items)); toast(`„${l.name}“ hinzugefügt`); }
+  else if (el.dataset.del !== undefined){ const i = +el.dataset.del; if (confirm(`Liste „${savedLists[i].name}“ löschen?`)){ savedLists.splice(i, 1); saveLists(); renderLists(); } }
+});
+$("#saveListBtn").onclick = () => {
+  const name = $("#listName").value.trim();
+  if (!name){ toast("Bitte einen Namen eingeben."); $("#listName").focus(); return; }
+  if (!state.entries.length){ toast("Das Rad ist leer."); return; }
+  const i = savedLists.findIndex(l => l.name.toLowerCase() === name.toLowerCase());
+  if (i >= 0){ if (!confirm(`Liste „${savedLists[i].name}“ überschreiben?`)) return; savedLists[i] = { name, items:state.entries.slice() }; }
+  else savedLists.push({ name, items:state.entries.slice() });
+  savedLists.sort((a, b) => a.name.localeCompare(b.name, "de", { numeric:true }));
+  saveLists(); renderLists(); toast(`„${name}“ gespeichert`);
+};
+$("#listName").addEventListener("keydown", e => { if (e.key === "Enter") $("#saveListBtn").click(); });
+$("#exportBtn").onclick = () => {
+  if (!savedLists.length) return toast("Keine Listen zum Exportieren.");
+  const blob = new Blob([JSON.stringify({ app:"gluecksrad", version:1, lists:savedLists }, null, 2)], { type:"application/json" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "Gluecksrad-Listen.json"; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+$("#importBtn").onclick = () => $("#importFile").click();
+$("#importFile").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try{
+    const data = JSON.parse(await f.text()); const lists = Array.isArray(data) ? data : data.lists;
+    let c = 0;
+    for (const l of lists || []){
+      if (!l || typeof l.name !== "string" || !Array.isArray(l.items)) continue;
+      const item = { name:l.name.trim().slice(0, 60), items:l.items.map(String).map(s => s.trim()).filter(Boolean) };
+      const i = savedLists.findIndex(x => x.name.toLowerCase() === item.name.toLowerCase());
+      if (i >= 0) savedLists[i] = item; else savedLists.push(item); c++;
+    }
+    savedLists.sort((a, b) => a.name.localeCompare(b.name, "de", { numeric:true }));
+    saveLists(); renderLists(); toast(c + " Liste(n) importiert");
+  }catch(err){ toast("Datei konnte nicht gelesen werden."); }
+  e.target.value = "";
+};
+
+/* ---------- Zufall-Tab ---------- */
+function renderAlgos(){
+  $("#algoList").innerHTML = Object.entries(ALGOS).map(([k, A]) => `
+    <label class="algo"><div class="t"><input type="radio" name="algo" value="${k}" ${k === state.algo ? "checked" : ""}> ${A.name}${A.seeded ? ' <span class="count">· Seed</span>' : ""}</div>
+    <div class="d">${A.desc}</div></label>`).join("");
+}
+$("#algoList").addEventListener("change", e => {
+  if (e.target.name !== "algo") return;
+  state.algo = e.target.value; rngFn = null; save(); updateAlgoUI();
+});
+function updateAlgoUI(){
+  $("#seedBox").classList.toggle("hidden", !ALGOS[state.algo].seeded);
+  updateUrnInfo();
+}
+$("#seed").addEventListener("input", e => { state.seed = Math.trunc(Number(e.target.value) || 0); rngFn = null; save(); });
+$("#reseedBtn").onclick = () => { rngFn = null; toast("Generator neu gestartet – Folge beginnt von vorn"); };
+$("#urnResetBtn").onclick = () => { urn = []; urnSig = ""; urnCheck(); updateUrnInfo(); toast("Urne neu gefüllt"); };
+$("#duration").addEventListener("input", e => { state.duration = +e.target.value; $("#durLbl").textContent = state.duration; save(); });
+$("#sound").onchange = e => { state.sound = e.target.checked; save(); };
+$("#confettiOn").onchange = e => { state.confetti = e.target.checked; save(); };
+
+/* ---------- Farben-Tab ---------- */
+function renderPalettes(){
+  $("#palettes").innerHTML = Object.entries(PALETTES).map(([name, cols]) =>
+    `<button class="pal" data-pal="${esc(name)}"><div class="sw">${cols.map(c => `<i style="background:${c}"></i>`).join("")}</div><span>${esc(name)}</span></button>`).join("");
+}
+$("#palettes").addEventListener("click", e => {
+  const b = e.target.closest("[data-pal]"); if (!b) return;
+  state.palette = PALETTES[b.dataset.pal].slice(); save(); renderCustomColors(); draw();
+});
+function renderCustomColors(){
+  $("#customColors").innerHTML = state.palette.map((c, i) =>
+    `<div class="cl"><input type="color" value="${c}" data-ci="${i}" title="Farbe ${i + 1}"><button data-rm="${i}" title="Entfernen">×</button></div>`).join("")
+    + `<button class="addc" id="addColor" title="Farbe hinzufügen">+</button>`;
+}
+$("#customColors").addEventListener("input", e => {
+  if (e.target.dataset.ci === undefined) return;
+  state.palette[+e.target.dataset.ci] = e.target.value; save(); draw();
+});
+$("#customColors").addEventListener("click", e => {
+  if (e.target.id === "addColor"){
+    const h = Math.floor(Math.random() * 360);
+    state.palette.push(hslToHex(h, 70, 55)); save(); renderCustomColors(); draw();
+  } else if (e.target.dataset.rm !== undefined){
+    if (state.palette.length <= 1) return toast("Mindestens eine Farbe wird gebraucht.");
+    state.palette.splice(+e.target.dataset.rm, 1); save(); renderCustomColors(); draw();
+  }
+});
+function hslToHex(h, s, l){
+  s /= 100; l /= 100; const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+  const f = n => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1))))).toString(16).padStart(2, "0");
+  return "#" + f(0) + f(8) + f(4);
+}
+$("#textColor").onchange = e => { state.textColor = e.target.value; save(); draw(); };
+$("#rimColor").addEventListener("input", e => { state.rimColor = e.target.value; save(); draw(); });
+$("#fontSel").onchange = e => { state.font = e.target.value; save(); draw(); };
+$("#iconSel").onchange = e => { state.winIcon = e.target.value; save(); };
+$("#themeSel").onchange = e => { state.theme = e.target.value; document.documentElement.dataset.theme = state.theme; save(); };
+
+/* ---------- Statistik ---------- */
+const ALGO_SHORT = { crypto:"Krypto", math:"Math.random", mulberry:"Mulberry32", xorshift:"Xorshift", lcg:"LCG", urn:"Urne", physics:"Physik" };
+function renderStats(){
+  const entries = Object.entries(state.stats).sort((a, b) => b[1] - a[1]);
+  const total = entries.reduce((s, e) => s + e[1], 0);
+  $("#statTotal").textContent = total + " Ziehungen";
+  if (!total){ $("#statTable").innerHTML = '<p class="empty">Noch keine Ziehungen.</p>'; $("#chiBox").innerHTML = ""; }
+  else {
+    const max = entries[0][1];
+    $("#statTable").innerHTML = `<table><tr><th>Eintrag</th><th></th><th class="num">Anzahl</th><th class="num">Anteil</th></tr>` +
+      entries.map(([n, c]) => `<tr><td>${esc(n)}</td><td style="width:40%"><div class="bar" style="width:${(c / max * 100).toFixed(1)}%"></div></td><td class="num">${c}</td><td class="num">${(c / total * 100).toFixed(1)} %</td></tr>`).join("") + `</table>`;
+    renderChi();
+  }
+  $("#history").innerHTML = state.history.slice(0, 50).map(h =>
+    `<li>${esc(h.n)} <span>· ${new Date(h.t).toLocaleTimeString("de-DE")} · ${ALGO_SHORT[h.a] || h.a}</span></li>`).join("");
+}
+function renderChi(){
+  // Chi-Quadrat-Anpassungstest gegen Gleichverteilung über die aktuellen Felder
+  const mult = {}; state.entries.forEach(e => mult[e] = (mult[e] || 0) + 1);
+  const names = Object.keys(mult), n = state.entries.length;
+  if (names.length < 2){ $("#chiBox").innerHTML = ""; return; }
+  const N = names.reduce((s, k) => s + (state.stats[k] || 0), 0);
+  if (N < 5 * names.length){ $("#chiBox").innerHTML = `<div class="chi">χ²-Test auf Gleichverteilung: ab ca. ${5 * names.length} Ziehungen mit der aktuellen Liste aussagekräftig.</div>`; return; }
+  let chi = 0;
+  for (const k of names){ const exp = N * mult[k] / n, obs = state.stats[k] || 0; chi += (obs - exp) ** 2 / exp; }
+  const df = names.length - 1, z = 1.6449;
+  const crit = df * Math.pow(1 - 2 / (9 * df) + z * Math.sqrt(2 / (9 * df)), 3); // Wilson-Hilferty-Näherung
+  const ok = chi <= crit;
+  $("#chiBox").innerHTML = `<div class="chi"><b>χ²-Test auf Gleichverteilung</b><br>χ² = ${chi.toFixed(2)} bei ${df} Freiheitsgraden, kritischer Wert (5 %) ≈ ${crit.toFixed(2)}<br>${ok ? "✅ Unauffällig – passt zur Gleichverteilung." : "⚠️ Auffällig – weicht deutlich von der Gleichverteilung ab."}<br><span style="color:var(--muted)">Gilt nur, wenn die Liste während der Ziehungen gleich geblieben ist.</span></div>`;
+}
+$("#resetStats").onclick = () => { if (confirm("Statistik und Verlauf löschen?")){ state.stats = {}; state.history = []; save(); renderStats(); } };
+$("#simBtn").onclick = () => {
+  if (spinning) return;
+  const n = state.entries.length; if (!n) return toast("Das Rad ist leer.");
+  const N = +$("#simN").value, counts = new Array(n).fill(0);
+  if (state.algo === "physics"){
+    const r = getRng(); let a = rot;
+    for (let i = 0; i < N; i++){ a = mod(physicsRun(a, r, false), TAU); counts[indexAt(a, n)]++; }
+  } else if (state.algo === "urn"){
+    for (let i = 0; i < N; i++) counts[urnDraw()]++;
+    updateUrnInfo();
+  } else {
+    const r = getRng();
+    for (let i = 0; i < N; i++){ counts[Math.min(n - 1, Math.floor(r() * n))]++; r(); }
+  }
+  counts.forEach((c, i) => { if (c) state.stats[state.entries[i]] = (state.stats[state.entries[i]] || 0) + c; });
+  state.history.unshift({ n:`Simulation ${N.toLocaleString("de-DE")}×`, a:state.algo, t:Date.now() });
+  save(); renderStats(); toast(`${N.toLocaleString("de-DE")} Ziehungen simuliert`);
+};
+
+/* ---------- Vollbild ---------- */
+$("#fsBtn").onclick = () => {
+  const el = $("#wheelArea");
+  if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen();
+};
+document.addEventListener("fullscreenchange", () => setTimeout(resize, 50));
+
+/* ---------- Start ---------- */
+document.documentElement.dataset.theme = state.theme;
+ta.value = state.entries.join("\n");
+$("#removeWinner").checked = state.removeWinner;
+$("#autoShuffle").checked = state.autoShuffle;
+$("#seed").value = state.seed;
+$("#duration").value = state.duration; $("#durLbl").textContent = state.duration;
+$("#sound").checked = state.sound; $("#confettiOn").checked = state.confetti;
+$("#textColor").value = state.textColor; $("#rimColor").value = state.rimColor;
+$("#fontSel").value = state.font; $("#iconSel").value = state.winIcon; $("#themeSel").value = state.theme;
+renderAlgos(); updateAlgoUI(); renderPalettes(); renderCustomColors(); renderLists(); updateCount(); renderStats(); resize();
+})();
+</script>
+</body>
+</html>
